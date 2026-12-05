@@ -19,7 +19,7 @@ from .depth import HARD_MONEY, headline, summarize_token, to_float
 from .jupiter import Jupiter, JupiterError, check_sale
 
 # Issuer-backed assets can be redeemed or traded off DEXs, so pool money says little about them.
-TOKENIZED = re.compile(r"pre-?ipo|\(backpack securities\)|\bxstock\b|\btokenized\b", re.I)
+TOKENIZED = re.compile(r"pre-?ipo|\bpre-?stocks?\b|\(backpack securities\)|\bxstock\b|\btokenized\b", re.I)
 GIVE_UP_AFTER = 8  # consecutive quote errors
 
 

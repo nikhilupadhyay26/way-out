@@ -128,6 +128,8 @@ def quote_summary(tokens: list[dict]) -> dict:
         "quotes_cannot_sell_10k": sum(fails for _, fails in checked),
         "quotes_no_route_at_size": sum(t["quote"]["status"] == "no_route_at_size"
                                        for t, _ in checked),
+        "quotes_won_by_market_maker": sum(t["quote"].get("router") == "jupiterz"
+                                          for t, _ in checked),
         "pool_flagged_checked": len(flagged),
         "pool_flagged_but_sellable": sum(not fails for _, fails in flagged),
         "pool_passed_checked": len(passed),

@@ -216,6 +216,7 @@ def test_quotes_reach_the_headline():
     assert head["pool_flagged_checked"] == 2         # BRAVO and DELTA
     assert head["pool_flagged_but_sellable"] == 1    # DELTA clears with deeper routing
     assert head["quotes_cannot_sell_10k"] == 1       # BRAVO
+    assert head["quotes_won_by_market_maker"] == 1   # DELTA
 
 
 def test_quoter_gives_up_when_the_service_is_down():
@@ -233,7 +234,7 @@ def test_quoter_gives_up_when_the_service_is_down():
 
 
 @pytest.mark.parametrize("name", ["SpaceX (Republic Pre-IPO)", "Micron Technology (Backpack Securities)",
-                                  "Tesla xStock", "Tokenized Gold"])
+                                  "Tesla xStock", "Tokenized Gold", "Anthropic PreStocks"])
 def test_tokenized_assets_are_excluded(name):
     assert collect.TOKENIZED.search(name)
 
@@ -255,9 +256,12 @@ class MockJupiter(BaseHTTPRequestHandler):
 
     def do_GET(self):
         amount = parse_qs(urlparse(self.path).query)["amount"][0]
-        status, body = {"1": (200, {"outAmount": "2500000", "routePlan": [{}, {}]}),
-                        "2": (400, {"errorCode": "NO_ROUTES_FOUND"}),
-                        "3": (401, {})}[amount]
+        assert urlparse(self.path).path == "/swap/v2/order"
+        status, body = {"1": (200, {"outAmount": "2500000", "routePlan": [{}, {}], "router": "okx"}),
+                        "2": (400, {"error": "Insufficient liquidity"}),
+                        "3": (401, {}),
+                        "4": (200, {"outAmount": "0", "errorMessage": "Failed to get quotes"}),
+                        "5": (400, {"error": "Invalid inputMint"})}[amount]
         self.send_response(status)
         self.end_headers()
         self.wfile.write(json.dumps(body).encode())
@@ -270,8 +274,11 @@ def test_jupiter_client_over_http(monkeypatch):
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
         client = Jupiter(base_url=f"http://127.0.0.1:{httpd.server_port}", pause=0)
-        assert client.quote("M", 1) == {"out_usd": 2.5, "hops": 2}
+        assert client.quote("M", 1) == {"out_usd": 2.5, "hops": 2, "router": "okx"}
         assert client.quote("M", 2) is None
+        assert client.quote("M", 4) is None
+        with pytest.raises(JupiterError, match="Invalid inputMint"):
+            client.quote("M", 5)
         with pytest.raises(JupiterError, match="HTTP 401"):
             client.quote("M", 3)
     finally:

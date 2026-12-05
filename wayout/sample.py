@@ -79,5 +79,6 @@ class SampleQuoter:
                 if not pools:
                     return None
                 value, depth = amount_raw / 1e6 * price, 2 * sum(pools)
-                return {"out_usd": depth * value / (depth + value), "hops": 2}
+                return {"out_usd": depth * value / (depth + value), "hops": 2,
+                        "router": "jupiterz" if cid == "sample-delta" else "metis"}
         return None
