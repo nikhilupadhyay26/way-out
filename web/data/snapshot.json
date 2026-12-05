@@ -1,0 +1,350 @@
+{
+ "generated_at": "2026-12-05T13:05:58+00:00",
+ "sample": false,
+ "note": "Live check of 5 real tokens from CoinGecko public endpoints. Not the full run.",
+ "source": "CoinGecko API",
+ "headline": {
+  "tokens_measured": 5,
+  "total_market_cap_usd": 480128509,
+  "total_cash_usd": 8478093.0,
+  "total_reported_liquidity_usd": 18401731.0,
+  "cash_share_of_reported": 0.46072258093545654,
+  "cents_per_dollar": 1.765796623420252,
+  "median_cents_per_dollar": 3.2403789731969073,
+  "tokens_cannot_absorb_10k": 0,
+  "share_cannot_absorb_10k": 0.0
+ },
+ "tokens": [
+  {
+   "id": "kamino",
+   "symbol": "KMNO",
+   "name": "Kamino",
+   "mint": "KMNo3nJsBXfcpJTVhZcXLW7RmTwTt4GVFE7suUBo9sS",
+   "rank": 198,
+   "price_usd": 0.01883556,
+   "market_cap": 115696769,
+   "status": "ok",
+   "cash_usd": 121481.0,
+   "reported_liquidity_usd": 1308164.0,
+   "cash_share_of_reported": 0.09286373879727618,
+   "cents_per_dollar": 0.10499947496373041,
+   "max_sale_10pct_usd": 13497.888888888889,
+   "sell_10k_proceeds_usd": 9239.433834546437,
+   "biggest_pool_share": 0.5642857730838567,
+   "pools_measured": 12,
+   "pools_unmeasured": 0,
+   "pools": [
+    {
+     "address": "KMNO:0",
+     "name": "KMNO / USDC",
+     "dex": "orca",
+     "counter": "USDC",
+     "cash_usd": 68550.0,
+     "reserve_usd": 1194966.0,
+     "volume_24h": 5383068.0
+    },
+    {
+     "address": "KMNO:2",
+     "name": "KMNO / SOL",
+     "dex": "meteora",
+     "counter": "SOL",
+     "cash_usd": 18819.0,
+     "reserve_usd": 19552.0,
+     "volume_24h": 47389.0
+    },
+    {
+     "address": "KMNO:1",
+     "name": "KMNO / SOL",
+     "dex": "orca",
+     "counter": "SOL",
+     "cash_usd": 18727.0,
+     "reserve_usd": 45817.0,
+     "volume_24h": 140958.0
+    },
+    {
+     "address": "KMNO:3",
+     "name": "KMNO / SOL",
+     "dex": "meteora",
+     "counter": "SOL",
+     "cash_usd": 12678.0,
+     "reserve_usd": 23767.0,
+     "volume_24h": 7003.0
+    },
+    {
+     "address": "KMNO:5",
+     "name": "KMNO / SOL",
+     "dex": "orca",
+     "counter": "SOL",
+     "cash_usd": 805.0,
+     "reserve_usd": 2176.0,
+     "volume_24h": 1627.0
+    }
+   ]
+  },
+  {
+   "id": "raydium",
+   "symbol": "RAY",
+   "name": "Raydium",
+   "mint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+   "rank": 118,
+   "price_usd": 1.004,
+   "market_cap": 271114513,
+   "status": "ok",
+   "cash_usd": 5214474.0,
+   "reported_liquidity_usd": 10339542.0,
+   "cash_share_of_reported": 0.5043234990486039,
+   "cents_per_dollar": 1.9233474233081724,
+   "max_sale_10pct_usd": 579386.0,
+   "sell_10k_proceeds_usd": 9980.859317129341,
+   "biggest_pool_share": 0.46976818754873456,
+   "pools_measured": 10,
+   "pools_unmeasured": 0,
+   "pools": [
+    {
+     "address": "RAY:0",
+     "name": "RAY / USDC",
+     "dex": "raydium",
+     "counter": "USDC",
+     "cash_usd": 2449594.0,
+     "reserve_usd": 4897429.0,
+     "volume_24h": 2786411.0
+    },
+    {
+     "address": "RAY:2",
+     "name": "RAY / SOL",
+     "dex": "raydium",
+     "counter": "SOL",
+     "cash_usd": 1331201.0,
+     "reserve_usd": 2665250.0,
+     "volume_24h": 692695.0
+    },
+    {
+     "address": "RAY:1",
+     "name": "RAY / SOL",
+     "dex": "raydium-clmm",
+     "counter": "SOL",
+     "cash_usd": 623519.0,
+     "reserve_usd": 1057901.0,
+     "volume_24h": 8108094.0
+    },
+    {
+     "address": "RAY:3",
+     "name": "RAY / USDT",
+     "dex": "raydium",
+     "counter": "USDT",
+     "cash_usd": 597556.0,
+     "reserve_usd": 1198092.0,
+     "volume_24h": 646355.0
+    },
+    {
+     "address": "RAY:4",
+     "name": "RAY / SOL",
+     "dex": "raydium-clmm",
+     "counter": "SOL",
+     "cash_usd": 112062.0,
+     "reserve_usd": 282001.0,
+     "volume_24h": 107006.0
+    }
+   ]
+  },
+  {
+   "id": "fartcoin",
+   "symbol": "FARTCOIN",
+   "name": "Fartcoin",
+   "mint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+   "rank": 351,
+   "price_usd": 0.050757,
+   "market_cap": 50752613,
+   "status": "ok",
+   "cash_usd": 1644577.0,
+   "reported_liquidity_usd": 3754406.0,
+   "cash_share_of_reported": 0.43803919980950384,
+   "cents_per_dollar": 3.2403789731969073,
+   "max_sale_10pct_usd": 182730.77777777778,
+   "sell_10k_proceeds_usd": 9939.561591875145,
+   "biggest_pool_share": 0.9793156538125001,
+   "pools_measured": 10,
+   "pools_unmeasured": 0,
+   "pools": [
+    {
+     "address": "FARTCOIN:0",
+     "name": "FARTCOIN / SOL",
+     "dex": "raydium",
+     "counter": "SOL",
+     "cash_usd": 1610560.0,
+     "reserve_usd": 3217684.0,
+     "volume_24h": 2799001.0
+    },
+    {
+     "address": "FARTCOIN:1",
+     "name": "FARTCOIN / SOL",
+     "dex": "orca",
+     "counter": "SOL",
+     "cash_usd": 11109.0,
+     "reserve_usd": 363456.0,
+     "volume_24h": 331647.0
+    },
+    {
+     "address": "FARTCOIN:2",
+     "name": "FARTCOIN / SOL",
+     "dex": "orca",
+     "counter": "SOL",
+     "cash_usd": 8075.0,
+     "reserve_usd": 85238.0,
+     "volume_24h": 26713.0
+    },
+    {
+     "address": "FARTCOIN:4",
+     "name": "FARTCOIN / SOL",
+     "dex": "meteora",
+     "counter": "SOL",
+     "cash_usd": 7034.0,
+     "reserve_usd": 43607.0,
+     "volume_24h": 6577.0
+    },
+    {
+     "address": "FARTCOIN:5",
+     "name": "FARTCOIN / SOL",
+     "dex": "meteora",
+     "counter": "SOL",
+     "cash_usd": 2271.0,
+     "reserve_usd": 10507.0,
+     "volume_24h": 1782.0
+    }
+   ]
+  },
+  {
+   "id": "moo-deng",
+   "symbol": "MOODENG",
+   "name": "Moo Deng",
+   "mint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+   "rank": 621,
+   "price_usd": 0.02211753,
+   "market_cap": 21894942,
+   "status": "ok",
+   "cash_usd": 718323.0,
+   "reported_liquidity_usd": 1438817.0,
+   "cash_share_of_reported": 0.4992455607627655,
+   "cents_per_dollar": 3.2807714220023967,
+   "max_sale_10pct_usd": 79813.66666666667,
+   "sell_10k_proceeds_usd": 9862.698280845174,
+   "biggest_pool_share": 0.9977920796076417,
+   "pools_measured": 8,
+   "pools_unmeasured": 0,
+   "pools": [
+    {
+     "address": "MOODENG:0",
+     "name": "MOODENG / SOL",
+     "dex": "raydium",
+     "counter": "SOL",
+     "cash_usd": 716737.0,
+     "reserve_usd": 1432088.0,
+     "volume_24h": 403237.0
+    },
+    {
+     "address": "MOODENG:6",
+     "name": "MOODENG / SOL",
+     "dex": "meteora",
+     "counter": "SOL",
+     "cash_usd": 1007.0,
+     "reserve_usd": 1931.0,
+     "volume_24h": 0.0
+    },
+    {
+     "address": "MOODENG:1",
+     "name": "MOODENG / SOL",
+     "dex": "orca",
+     "counter": "SOL",
+     "cash_usd": 401.0,
+     "reserve_usd": 4303.0,
+     "volume_24h": 28.0
+    },
+    {
+     "address": "MOODENG:2",
+     "name": "MOODENG / USDC",
+     "dex": "orca",
+     "counter": "USDC",
+     "cash_usd": 83.0,
+     "reserve_usd": 211.0,
+     "volume_24h": 26.0
+    },
+    {
+     "address": "MOODENG:4",
+     "name": "MOODENG / SOL",
+     "dex": "meteora",
+     "counter": "SOL",
+     "cash_usd": 70.0,
+     "reserve_usd": 150.0,
+     "volume_24h": 8.0
+    }
+   ]
+  },
+  {
+   "id": "peanut-the-squirrel",
+   "symbol": "PNUT",
+   "name": "Peanut the Squirrel",
+   "mint": "2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump",
+   "rank": 645,
+   "price_usd": 0.02067297,
+   "market_cap": 20669672,
+   "status": "ok",
+   "cash_usd": 779238.0,
+   "reported_liquidity_usd": 1560802.0,
+   "cash_share_of_reported": 0.4992548702526009,
+   "cents_per_dollar": 3.769958226719805,
+   "max_sale_10pct_usd": 86582.0,
+   "sell_10k_proceeds_usd": 9873.295507818933,
+   "biggest_pool_share": 0.9990721705050318,
+   "pools_measured": 7,
+   "pools_unmeasured": 0,
+   "pools": [
+    {
+     "address": "PNUT:0",
+     "name": "PNUT / SOL",
+     "dex": "raydium",
+     "counter": "SOL",
+     "cash_usd": 778515.0,
+     "reserve_usd": 1558904.0,
+     "volume_24h": 488779.0
+    },
+    {
+     "address": "PNUT:3",
+     "name": "PNUT / SOL",
+     "dex": "orca",
+     "counter": "SOL",
+     "cash_usd": 348.0,
+     "reserve_usd": 385.0,
+     "volume_24h": 1.0
+    },
+    {
+     "address": "PNUT:1",
+     "name": "PNUT / SOL",
+     "dex": "raydium-clmm",
+     "counter": "SOL",
+     "cash_usd": 274.0,
+     "reserve_usd": 724.0,
+     "volume_24h": 38.0
+    },
+    {
+     "address": "PNUT:2",
+     "name": "PNUT / SOL",
+     "dex": "meteora",
+     "counter": "SOL",
+     "cash_usd": 77.0,
+     "reserve_usd": 740.0,
+     "volume_24h": 2.0
+    },
+    {
+     "address": "PNUT:5",
+     "name": "PNUT / SOL",
+     "dex": "meteora",
+     "counter": "SOL",
+     "cash_usd": 15.0,
+     "reserve_usd": 31.0,
+     "volume_24h": 2.0
+    }
+   ]
+  }
+ ],
+ "failed": []
+}

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Way Out: what your Solana bag is really worth</title>
+<style>
+:root{--bg:#f4f6f1;--card:#fff;--ink:#14201a;--mute:#5b6b61;--line:#dbe2da;--exit:#0b7a43;--exit-ink:#fff;--warn:#b3401a;--tint:#e5f2ea}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1411;--card:#161f1a;--ink:#e8efe9;--mute:#93a69a;--line:#28352d;--exit:#2fbf75;--exit-ink:#06130c;--warn:#ff8a5c;--tint:#163024}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+.sign{display:inline-block;background:var(--exit);color:var(--exit-ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;padding:6px 14px;border-radius:4px}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.12;margin:18px 0 8px;letter-spacing:-.02em}
+h2{font-size:20px;margin:0 0 12px}
+p{margin:6px 0}.mute{color:var(--mute)}.small{font-size:13px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:16px}
+#sample{background:var(--warn);color:#fff;font-weight:700;border-radius:8px;padding:10px 14px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.stat b{display:block;font-size:32px;line-height:1.2;color:var(--exit);font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);flex:1;min-width:180px}
+input,select,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:0}
+button{background:var(--exit);border-color:var(--exit);color:var(--exit-ink);font-weight:700;cursor:pointer}
+.result{margin-top:14px;background:var(--tint);border-radius:8px;padding:14px}
+.result:empty{display:none}.big{font-size:26px;font-weight:800}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th button{background:none;border:0;color:var(--mute);padding:0;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.bad{color:var(--warn);font-weight:700}
+a{color:var(--exit)}
+</style>
+</head>
+<body>
+<main>
+<div id="sample" hidden>SAMPLE DATA. Every token and number on this page is invented for testing.</div>
+<span class="sign">Way Out &rarr;</span>
+<h1>Market cap is a paper number. This is the money behind it.</h1>
+<p class="mute">For Solana-only tokens ranked outside the top 100: how much SOL, USDC and USDT sits on the other side of their DEX pools, and what a sale might really return.</p>
+<p id="status" class="small mute" role="status">Loading snapshot...</p>
+
+<section><div class="stats" id="headline"></div></section>
+
+<section>
+<h2>Test a bag</h2>
+<div class="row">
+<label>Token<select id="token"></select></label>
+<label>What your bag is worth on screen (USD)<input id="amount" type="number" min="1" step="100" value="10000" inputmode="decimal"></label>
+</div>
+<div class="result" id="bag" aria-live="polite"></div>
+</section>
+
+<section>
+<h2>Check a wallet</h2>
+<p class="small mute">Read only. Nothing is signed. Your address is sent only to the Solana RPC endpoint below.</p>
+<div class="row">
+<label>Wallet address<input id="address" placeholder="Paste a Solana address" autocomplete="off" spellcheck="false"></label>
+<button id="check">Check</button><button id="connect">Connect wallet</button>
+</div>
+<div class="row"><label>Your Solana RPC URL<input id="rpc" placeholder="https://..." autocomplete="off" spellcheck="false"></label></div>
+<p class="small mute">Wallet lookups need an RPC endpoint that allows token account requests from a browser. The two public endpoints we tried on 5 Dec 2026 refused them. Your RPC URL is not saved.</p>
+<div class="result" id="wallet" aria-live="polite"></div>
+</section>
+
+<section>
+<h2>Least backed first</h2>
+<div class="row"><label>Find a token<input id="search" placeholder="Symbol or name"></label></div>
+<div class="scroll"><table>
+<thead><tr>
+<th><button data-key="symbol">Token</button></th>
+<th><button data-key="market_cap">Market cap</button></th>
+<th><button data-key="reported_liquidity_usd">Reported liquidity</button></th>
+<th><button data-key="cash_usd">Money in pools</button></th>
+<th><button data-key="cents_per_dollar">Cents per $1</button></th>
+<th><button data-key="max_sale_10pct_usd">Max sale, 10% loss</button></th>
+<th><button data-key="biggest_pool_share">In biggest pool</button></th>
+</tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+</section>
+
+<section class="small">
+<h2>How to read this, and what it misses</h2>
+<p><b>Money in pools</b> is the SOL, USDC and USDT liquidity on the other side of each token's DEX pools, taken from pool composition. Pools against other tokens are not counted. Selling all at once into those pools cannot return more than this.</p>
+<p><b>Reported liquidity</b> is the total reserve of the same pools, which also includes the token itself. In concentrated-liquidity pools the two sides can be very uneven.</p>
+<p><b>Sale estimates</b> assume a constant-product (x*y=k) pool, optimal routing and no fees. Concentrated-liquidity pools can fill better or worse. Treat them as rough.</p>
+<p><b>Not covered:</b> exchange order books, market-maker quotes, and pools beyond the first 20 listed for a token. A token with a deep exchange listing is more sellable than it looks here.</p>
+<p>This is not financial advice.</p>
+</section>
+<p class="small"><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data by CoinGecko API</a></p>
+</main>
+<script>
+"use strict";
+const TOKEN_PROGRAMS = ["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"];
+const $ = id => document.getElementById(id);
+const usd = v => v == null ? "n/a" : "$" + new Intl.NumberFormat("en-US", {notation: Math.abs(v) >= 100000 ? "compact" : "standard", maximumFractionDigits: Math.abs(v) < 100 ? 2 : Math.abs(v) >= 100000 ? 1 : 0}).format(v);
+const pct = v => v == null ? "n/a" : (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
+const cents = v => v == null ? "n/a" : v.toFixed(v < 10 ? 2 : 1) + "¢";
+const proceeds = (paper, cash) => paper > 0 && cash > 0 ? cash * paper / (cash + paper) : 0;
+function el(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
+let snap, sortKey = "cents_per_dollar", asc = true;
+
+function renderHeadline() {
+  const h = snap.headline;
+  const stats = [
+    [cents(h.cents_per_dollar), "of pool money behind each $1 of combined market cap"],
+    [cents(h.median_cents_per_dollar), "for the median token"],
+    [pct(h.cash_share_of_reported), "of reported pool liquidity is actually SOL, USDC or USDT"],
+    [h.tokens_cannot_absorb_10k + " of " + h.tokens_measured, "tokens cannot take a $10,000 sale without losing more than 10% (estimate)"],
+  ];
+  $("headline").replaceChildren(...stats.map(([big, small]) => { const d = el("div", null, "stat"); d.append(el("b", big), el("span", small, "mute")); return d; }));
+}
+
+function renderBag() {
+  const t = snap.tokens.find(x => x.mint === $("token").value);
+  const paper = Number($("amount").value);
+  if (!t || !(paper > 0)) { $("bag").replaceChildren(el("p", "Enter an amount above zero.")); return; }
+  if (t.status !== "ok") { $("bag").replaceChildren(el("p", "No measurable SOL, USDC or USDT pool for this token, so there is no estimate.")); return; }
+  const got = proceeds(paper, t.cash_usd);
+  $("bag").replaceChildren(
+    el("p", "Selling it all at once might return about " + usd(got), "big"),
+    el("p", "That is " + pct(1 - got / paper) + " less than the " + usd(paper) + " on screen."),
+    el("p", "Ceiling: the counted pools hold " + usd(t.cash_usd) + " of SOL, USDC and USDT right now" + (t.reported_liquidity_usd ? ", out of " + usd(t.reported_liquidity_usd) + " reported liquidity" : "") + "."),
+    el("p", "Rough guide: to lose 10% or less, sell no more than about " + usd(t.max_sale_10pct_usd) + "."));
+}
+
+function renderRows() {
+  const q = $("search").value.trim().toLowerCase();
+  const list = snap.tokens.filter(t => !q || (t.symbol + " " + t.name).toLowerCase().includes(q));
+  list.sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    if (x == null || y == null) return (x == null) - (y == null);
+    return (typeof x === "string" ? x.localeCompare(y) : x - y) * (asc ? 1 : -1);
+  });
+  $("rows").replaceChildren(...list.map(t => {
+    const tr = el("tr");
+    const name = el("td"); name.append(el("b", t.symbol), el("div", t.name, "small mute"));
+    const none = t.status === "ok" ? null : (t.status === "no_cash_pool" ? "no pool found" : "not measured");
+    tr.append(name, el("td", usd(t.market_cap)), el("td", usd(t.reported_liquidity_usd)), el("td", none || usd(t.cash_usd)), el("td", cents(t.cents_per_dollar)),
+      el("td", usd(t.max_sale_10pct_usd), t.max_sale_10pct_usd != null && t.max_sale_10pct_usd < 10000 ? "bad" : ""),
+      el("td", pct(t.biggest_pool_share)));
+    return tr;
+  }));
+}
+
+async function rpc(method, params) {
+  const r = await fetch($("rpc").value.trim(), {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({jsonrpc: "2.0", id: 1, method, params})});
+  if (!r.ok) throw new Error("RPC returned HTTP " + r.status + ". Try another endpoint.");
+  const body = await r.json();
+  if (body.error) throw new Error(body.error.message);
+  return body.result;
+}
+
+async function checkWallet(address) {
+  const out = $("wallet");
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) { out.replaceChildren(el("p", "That does not look like a Solana address.")); return; }
+  if (!/^https?:\/\//.test($("rpc").value.trim())) { out.replaceChildren(el("p", "Paste a Solana RPC URL first.")); return; }
+  out.replaceChildren(el("p", "Reading token accounts..."));
+  try {
+    const held = new Map();
+    for (const programId of TOKEN_PROGRAMS) {
+      const result = await rpc("getTokenAccountsByOwner", [address, {programId}, {encoding: "jsonParsed"}]);
+      for (const item of result.value) {
+        const info = item.account.data.parsed.info;
+        held.set(info.mint, (held.get(info.mint) || 0) + Number(info.tokenAmount.uiAmountString || 0));
+      }
+    }
+    const lines = snap.tokens.filter(t => t.status === "ok" && held.get(t.mint) > 0)
+      .map(t => { const paper = held.get(t.mint) * t.price_usd; return {t, paper, exit: proceeds(paper, t.cash_usd)}; })
+      .sort((a, b) => b.paper - a.paper);
+    if (!lines.length) { out.replaceChildren(el("p", "No tokens from this snapshot found in that wallet.")); return; }
+    const paper = lines.reduce((s, l) => s + l.paper, 0), exit = lines.reduce((s, l) => s + l.exit, 0);
+    const table = el("table"), head = el("tr");
+    head.append(...["Token", "On screen", "Might return", "Lost on exit"].map(x => el("th", x)));
+    table.append(head, ...lines.map(l => { const tr = el("tr"); tr.append(el("td", l.t.symbol), el("td", usd(l.paper)), el("td", usd(l.exit)), el("td", pct(1 - l.exit / l.paper))); return tr; }));
+    const wrap = el("div", null, "scroll"); wrap.append(table);
+    out.replaceChildren(el("p", usd(paper) + " on screen, about " + usd(exit) + " if sold", "big"),
+      el("p", "Covers only the " + lines.length + " held token(s) in this snapshot, each sold on its own.", "small"), wrap);
+  } catch (error) { out.replaceChildren(el("p", "Could not read the wallet: " + error.message)); }
+}
+
+async function start() {
+  try {
+    const r = await fetch("data/snapshot.json", {cache: "no-store"});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    snap = await r.json();
+  } catch (error) { $("status").textContent = "Could not load data/snapshot.json (" + error.message + "). Serve this folder over HTTP."; return; }
+  $("sample").hidden = !snap.sample;
+  $("status").textContent = "Snapshot: " + new Date(snap.generated_at).toLocaleString() + ". " + snap.headline.tokens_measured + " tokens measured." + (snap.note ? " " + snap.note : "");
+  renderHeadline();
+  $("token").replaceChildren(...[...snap.tokens].sort((a, b) => a.symbol.localeCompare(b.symbol)).map(t => { const o = el("option", t.symbol + " (" + t.name + ")"); o.value = t.mint; return o; }));
+  $("token").onchange = renderBag; $("amount").oninput = renderBag; $("search").oninput = renderRows;
+  document.querySelectorAll("th button[data-key]").forEach(b => b.onclick = () => { asc = sortKey === b.dataset.key ? !asc : true; sortKey = b.dataset.key; renderRows(); });
+  $("check").onclick = () => checkWallet($("address").value.trim());
+  $("connect").onclick = async () => {
+    const provider = window.phantom?.solana || window.solflare || window.solana;
+    if (!provider) { $("wallet").replaceChildren(el("p", "No Solana wallet extension found. Paste an address instead.")); return; }
+    try { const res = await provider.connect(); const key = (res?.publicKey || provider.publicKey).toString(); $("address").value = key; checkWallet(key); }
+    catch { $("wallet").replaceChildren(el("p", "Wallet connection was cancelled.")); }
+  };
+  renderBag(); renderRows();
+}
+start();
+</script>
+</body>
+</html>
