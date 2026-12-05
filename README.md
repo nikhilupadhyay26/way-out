@@ -8,6 +8,8 @@ Written during the build window, starting 5 December 2026, with an AI coding age
 
 ![Way Out with a five-token live check](docs/screenshot-live-check.png)
 
+Live demo: <https://nikhilupadhyay26.github.io/way-out/>
+
 ## Status
 
 The page currently shows a **five-token live check** read from CoinGecko's public endpoints on
@@ -66,4 +68,4 @@ Exchange order books, market-maker quotes, pools against other tokens and pools 
 are not counted. Concentrated-liquidity pools can fill better or worse than the estimate. The sale
 estimates have not been compared with executable swap quotes. Not financial advice.
 
-[Data by CoinGecko API](https://www.coingecko.com/en/api)
+[Powered by CoinGecko API. Data by CoinGecko API](https://www.coingecko.com/en/api)
