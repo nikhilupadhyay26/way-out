@@ -38,10 +38,10 @@ a{color:var(--exit)}
 <div id="sample" hidden>SAMPLE DATA. Every token and number on this page is invented for testing.</div>
 <span class="sign">Way Out &rarr;</span>
 <h1>Market cap is a paper number. This is the money behind it.</h1>
-<p class="mute">For Solana-only tokens ranked outside the top 100: how much SOL, USDC and USDT sits on the other side of their DEX pools, and what a sale might really return.</p>
+<p class="mute">For Solana-only tokens ranked outside the top 100: how much SOL, USDC and USDT sits on the other side of their direct DEX pools, and what Jupiter quotes for selling $10,000 of them.</p>
 <p id="status" class="small mute" role="status">Loading snapshot...</p>
 
-<section><div class="stats" id="headline"></div></section>
+<section><div class="stats" id="headline"></div><p class="small mute" id="compare"></p></section>
 
 <section>
 <h2>Test a bag</h2>
@@ -74,7 +74,7 @@ a{color:var(--exit)}
 <th><button data-key="reported_liquidity_usd">Reported liquidity</button></th>
 <th><button data-key="cash_usd">Money in pools</button></th>
 <th><button data-key="cents_per_dollar">Cents per $1</button></th>
-<th><button data-key="max_sale_10pct_usd">Max sale, 10% loss</button></th>
+<th><button data-key="quote_loss">$10k sale on Jupiter</button></th>
 <th><button data-key="biggest_pool_share">In biggest pool</button></th>
 </tr></thead>
 <tbody id="rows"></tbody>
@@ -83,13 +83,14 @@ a{color:var(--exit)}
 
 <section class="small">
 <h2>How to read this, and what it misses</h2>
-<p><b>Money in pools</b> is the SOL, USDC and USDT liquidity on the other side of each token's DEX pools, taken from pool composition. Pools against other tokens are not counted. Selling all at once into those pools cannot return more than this.</p>
+<p><b>Money in pools</b> is the SOL, USDC and USDT liquidity on the other side of each token's DEX pools, taken from pool composition. Pools against other tokens are not counted. Selling all at once into those pools cannot return more than this. Routes through other pools can.</p>
 <p><b>Reported liquidity</b> is the total reserve of the same pools, which also includes the token itself. In concentrated-liquidity pools the two sides can be very uneven.</p>
-<p><b>Sale estimates</b> assume a constant-product (x*y=k) pool, optimal routing and no fees. Concentrated-liquidity pools can fill better or worse. Treat them as rough.</p>
-<p><b>Not covered:</b> exchange order books, market-maker quotes, and pools beyond the first 20 listed for a token. A token with a deep exchange listing is more sellable than it looks here.</p>
+<p><b>Jupiter quotes:</b> for each token we ask Jupiter what $100 and what $10,000 of it would fetch in USDC. The figure shown is how much worse the $10,000 rate is than the $100 rate. Nothing is swapped. A quote is a moment in time, and "no route" means Jupiter returned none when asked.</p>
+<p><b>Direct-pool estimates</b> assume a constant-product (x*y=k) pool built from direct SOL, USDC and USDT pools, with no fees. They can be far off in either direction. Where a Jupiter quote exists, trust it over the estimate.</p>
+<p><b>Not covered:</b> exchange order books, and, in the pool figures, pools beyond the first 20 listed for a token. A token with a deep exchange listing is more sellable than it looks here.</p>
 <p>This is not financial advice.</p>
 </section>
-<p class="small"><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Powered by CoinGecko API. Data by CoinGecko API</a> · <a href="terms.html">Terms and privacy</a></p>
+<p class="small"><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Powered by CoinGecko API. Data by CoinGecko API</a> · Swap quotes from <a href="https://jup.ag" target="_blank" rel="noopener">Jupiter</a> · <a href="terms.html">Terms and privacy</a></p>
 </main>
 <script>
 "use strict";
@@ -99,6 +100,11 @@ const usd = v => v == null ? "n/a" : "$" + new Intl.NumberFormat("en-US", {notat
 const pct = v => v == null ? "n/a" : (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
 const cents = v => v == null ? "n/a" : v.toFixed(v < 10 ? 2 : 1) + "¢";
 const proceeds = (paper, cash) => paper > 0 && cash > 0 ? cash * paper / (cash + paper) : 0;
+function quoteText(q) {
+  if (q?.status === "ok") return q.loss_pct.toFixed(q.loss_pct < 10 ? 1 : 0) + "% worse";
+  return q?.status === "no_route_at_size" ? "no route" : "n/a";
+}
+const quoteFails = q => q?.status === "no_route_at_size" || (q?.status === "ok" && q.loss_pct > 10);
 function el(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
 let snap, sortKey = "cents_per_dollar", asc = true;
 
@@ -108,8 +114,13 @@ function renderHeadline() {
     [cents(h.cents_per_dollar), "of pool money behind each $1 of combined market cap"],
     [cents(h.median_cents_per_dollar), "for the median token"],
     [pct(h.cash_share_of_reported), "of reported pool liquidity is actually SOL, USDC or USDT"],
-    [h.tokens_cannot_absorb_10k + " of " + h.tokens_measured, "tokens cannot take a $10,000 sale without losing more than 10% (estimate)"],
+    h.quotes_checked
+      ? [h.quotes_cannot_sell_10k + " of " + h.quotes_checked, "tokens quoted: a $10,000 sale got no route on Jupiter, or a rate over 10% worse than a $100 sale"]
+      : [h.tokens_cannot_absorb_10k + " of " + h.tokens_measured, "tokens flagged by the direct-pool estimate as losing over 10% on a $10,000 sale (not checked against quotes)"],
   ];
+  $("compare").textContent = h.quotes_checked
+    ? "Pool estimate against quotes: of " + h.pool_flagged_checked + " quoted tokens they flagged for a $10,000 sale, Jupiter routed " + h.pool_flagged_but_sellable + " within 10%. Of " + h.pool_passed_checked + " they passed, " + h.pool_passed_but_cannot + " failed on Jupiter."
+    : "";
   $("headline").replaceChildren(...stats.map(([big, small]) => { const d = el("div", null, "stat"); d.append(el("b", big), el("span", small, "mute")); return d; }));
 }
 
@@ -117,13 +128,17 @@ function renderBag() {
   const t = snap.tokens.find(x => x.mint === $("token").value);
   const paper = Number($("amount").value);
   if (!t || !(paper > 0)) { $("bag").replaceChildren(el("p", "Enter an amount above zero.")); return; }
-  if (t.status !== "ok") { $("bag").replaceChildren(el("p", "No measurable SOL, USDC or USDT pool for this token, so there is no estimate.")); return; }
-  const got = proceeds(paper, t.cash_usd);
-  $("bag").replaceChildren(
-    el("p", "Selling it all at once might return about " + usd(got), "big"),
-    el("p", "That is " + pct(1 - got / paper) + " less than the " + usd(paper) + " on screen."),
-    el("p", "Ceiling: the counted pools hold " + usd(t.cash_usd) + " of SOL, USDC and USDT right now" + (t.reported_liquidity_usd ? ", out of " + usd(t.reported_liquidity_usd) + " reported liquidity" : "") + "."),
-    el("p", "Rough guide: to lose 10% or less, sell no more than about " + usd(t.max_sale_10pct_usd) + "."));
+  const lines = [], q = t.quote;
+  if (q?.status === "ok") lines.push(el("p", "Jupiter quoted " + usd(q.sale_out_usd) + " in USDC for $10,000 of " + t.symbol, "big"),
+    el("p", "That rate is " + q.loss_pct.toFixed(1) + "% worse than for a $100 sale. Quoted when the snapshot was taken."));
+  else if (q?.status === "no_route_at_size") lines.push(el("p", "Jupiter found no route to sell $10,000 of " + t.symbol, "big"), el("p", "It did quote a $100 sale. Asked when the snapshot was taken."));
+  else if (snap.headline.quotes_checked) lines.push(el("p", "No usable Jupiter quote for " + t.symbol + " in this snapshot."));
+  if (t.status === "ok") {
+    const got = proceeds(paper, t.cash_usd);
+    lines.push(el("p", "Direct-pool estimate for your " + usd(paper) + ": about " + usd(got) + " (" + pct(1 - got / paper) + " less)", q ? "" : "big"),
+      el("p", "The token's direct pools hold " + usd(t.cash_usd) + " of SOL, USDC and USDT" + (t.reported_liquidity_usd ? ", out of " + usd(t.reported_liquidity_usd) + " reported liquidity" : "") + ". The estimate is a simple model and can be far off in either direction.", "small mute"));
+  } else lines.push(el("p", "No measurable direct SOL, USDC or USDT pool, so there is no pool estimate.", "small mute"));
+  $("bag").replaceChildren(...lines);
 }
 
 function renderRows() {
@@ -139,7 +154,7 @@ function renderRows() {
     const name = el("td"); name.append(el("b", t.symbol), el("div", t.name, "small mute"));
     const none = t.status === "ok" ? null : (t.status === "no_cash_pool" ? "no pool found" : "not measured");
     tr.append(name, el("td", usd(t.market_cap)), el("td", usd(t.reported_liquidity_usd)), el("td", none || usd(t.cash_usd)), el("td", cents(t.cents_per_dollar)),
-      el("td", usd(t.max_sale_10pct_usd), t.max_sale_10pct_usd != null && t.max_sale_10pct_usd < 10000 ? "bad" : ""),
+      el("td", quoteText(t.quote), quoteFails(t.quote) ? "bad" : ""),
       el("td", pct(t.biggest_pool_share)));
     return tr;
   }));
@@ -173,11 +188,11 @@ async function checkWallet(address) {
     if (!lines.length) { out.replaceChildren(el("p", "No tokens from this snapshot found in that wallet.")); return; }
     const paper = lines.reduce((s, l) => s + l.paper, 0), exit = lines.reduce((s, l) => s + l.exit, 0);
     const table = el("table"), head = el("tr");
-    head.append(...["Token", "On screen", "Might return", "Lost on exit"].map(x => el("th", x)));
-    table.append(head, ...lines.map(l => { const tr = el("tr"); tr.append(el("td", l.t.symbol), el("td", usd(l.paper)), el("td", usd(l.exit)), el("td", pct(1 - l.exit / l.paper))); return tr; }));
+    head.append(...["Token", "On screen", "Pool estimate", "Estimated loss", "$10k sale on Jupiter"].map(x => el("th", x)));
+    table.append(head, ...lines.map(l => { const tr = el("tr"); tr.append(el("td", l.t.symbol), el("td", usd(l.paper)), el("td", usd(l.exit)), el("td", pct(1 - l.exit / l.paper)), el("td", quoteText(l.t.quote), quoteFails(l.t.quote) ? "bad" : "")); return tr; }));
     const wrap = el("div", null, "scroll"); wrap.append(table);
-    out.replaceChildren(el("p", usd(paper) + " on screen, about " + usd(exit) + " if sold", "big"),
-      el("p", "Covers only the " + lines.length + " held token(s) in this snapshot, each sold on its own.", "small"), wrap);
+    out.replaceChildren(el("p", usd(paper) + " on screen, about " + usd(exit) + " by the direct-pool estimate", "big"),
+      el("p", "Covers only the " + lines.length + " held token(s) in this snapshot, each sold on its own. The estimate can be far off in either direction.", "small"), wrap);
   } catch (error) { out.replaceChildren(el("p", "Could not read the wallet: " + error.message)); }
 }
 
@@ -187,6 +202,7 @@ async function start() {
     if (!r.ok) throw new Error("HTTP " + r.status);
     snap = await r.json();
   } catch (error) { $("status").textContent = "Could not load data/snapshot.json (" + error.message + "). Serve this folder over HTTP."; return; }
+  for (const t of snap.tokens) t.quote_loss = t.quote?.status === "ok" ? t.quote.loss_pct : t.quote?.status === "no_route_at_size" ? 101 : null;
   $("sample").hidden = !snap.sample;
   $("status").textContent = "Snapshot: " + new Date(snap.generated_at).toLocaleString() + ". " + snap.headline.tokens_measured + " tokens measured." + (snap.note ? " " + snap.note : "");
   renderHeadline();

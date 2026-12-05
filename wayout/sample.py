@@ -40,6 +40,9 @@ class SampleClient:
                 return {"data": [self._pool(sym, i, mint) for i in range(len(pools))]}
         return {"data": []}
 
+    def tokens(self, mints):
+        return {"data": [{"attributes": {"address": m, "decimals": 6}} for m in mints]}
+
     def pools_with_composition(self, addresses):
         data = []
         for address in addresses:
@@ -65,3 +68,16 @@ class SampleClient:
                 "dex": {"data": {"id": "sample-dex"}},
             },
         }
+
+
+class SampleQuoter:
+    """Invented swap quotes: each sample token sells into twice its direct pool money."""
+
+    def quote(self, mint, amount_raw):
+        for cid, _, _, price, pools in _TOKENS:
+            if mint_for(cid) == mint:
+                if not pools:
+                    return None
+                value, depth = amount_raw / 1e6 * price, 2 * sum(pools)
+                return {"out_usd": depth * value / (depth + value), "hops": 2}
+        return None

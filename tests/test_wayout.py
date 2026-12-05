@@ -9,7 +9,8 @@ from wayout import collect
 from wayout.coingecko import CoinGecko, CoinGeckoError
 from wayout.depth import (HARD_MONEY, estimate_proceeds, headline,
                           max_sale_for_impact, to_float)
-from wayout.sample import SampleClient, mint_for
+from wayout.jupiter import Jupiter, JupiterError, cannot_sell, check_sale
+from wayout.sample import SampleClient, SampleQuoter, mint_for
 
 SOL = "So11111111111111111111111111111111111111112"
 
@@ -107,6 +108,8 @@ class MockApi(BaseHTTPRequestHandler):
             body = sample.solana_markets(int(query["page"][0]))
         elif url.path == "/coins/list":
             body = sample.coin_platforms()
+        elif parts[3:5] == ["tokens", "multi"]:
+            body = sample.tokens(parts[-1].split(","))
         elif "tokens" in parts:
             body = sample.token_pools(parts[4])
         elif "multi" in parts:
@@ -137,7 +140,7 @@ def test_command_line_end_to_end_over_http(server, tmp_path, monkeypatch):
     monkeypatch.setenv("COINGECKO_BASE_URL", server)
     MockApi.seen, MockApi.throttle = [], {"left": 1}
     out = tmp_path / "snapshot.json"
-    assert collect.main(["--out", str(out)]) == 0
+    assert collect.main(["--out", str(out), "--no-quotes"]) == 0
     assert json.loads(out.read_text())["headline"]["tokens_measured"] == 5
     assert all(key == "test-key" for _, _, key in MockApi.seen)
     composed = [q for path, q, _ in MockApi.seen if "/pools/multi/" in path]
@@ -168,3 +171,108 @@ def test_live_check_cash_matches_hand_sum():
     kmno = next(t for t in module.build()["tokens"] if t["symbol"] == "KMNO")
     assert kmno["cash_usd"] == sum([68550, 18727, 18819, 12678, 488, 805, 264, 222, 565, 177, 87, 99])
     assert kmno["reported_liquidity_usd"] == sum(row[5] for row in module.POOLS["KMNO"])
+
+
+class Scripted:
+    def __init__(self, *answers):
+        self.answers, self.amounts = list(answers), []
+
+    def quote(self, mint, amount_raw):
+        self.amounts.append(amount_raw)
+        return self.answers.pop(0)
+
+
+TOKEN = {"mint": "M", "price_usd": 2.0, "decimals": 6}
+
+
+def test_sale_is_compared_with_the_small_quote():
+    quoter = Scripted({"out_usd": 99.0, "hops": 1}, {"out_usd": 7920.0, "hops": 3})
+    check = check_sale(quoter, TOKEN)
+    assert quoter.amounts == [50_000_000, 5_000_000_000]
+    assert check["status"] == "ok" and check["loss_pct"] == pytest.approx(20.0)
+    assert cannot_sell(check) is True
+
+
+@pytest.mark.parametrize("answers,status,verdict", [
+    ([None], "no_quote", None),
+    ([{"out_usd": 3.0, "hops": 1}], "price_mismatch", None),
+    ([{"out_usd": 100.0, "hops": 1}, None], "no_route_at_size", True),
+    ([{"out_usd": 100.0, "hops": 1}, {"out_usd": 9950.0, "hops": 2}], "ok", False),
+])
+def test_quote_outcomes(answers, status, verdict):
+    check = check_sale(Scripted(*answers), TOKEN)
+    assert check["status"] == status
+    assert cannot_sell(check) is verdict
+
+
+def test_missing_decimals_is_left_unchecked():
+    assert check_sale(Scripted(), {**TOKEN, "decimals": None}) == {"status": "unchecked"}
+
+
+def test_quotes_reach_the_headline():
+    snapshot = collect.build_snapshot(SampleClient(), quoter=SampleQuoter(), sample=True)
+    head = snapshot["headline"]
+    assert head["quotes_checked"] == 5               # FJORD cannot be quoted
+    assert head["pool_flagged_checked"] == 2         # BRAVO and DELTA
+    assert head["pool_flagged_but_sellable"] == 1    # DELTA clears with deeper routing
+    assert head["quotes_cannot_sell_10k"] == 1       # BRAVO
+
+
+def test_quoter_gives_up_when_the_service_is_down():
+    class Down:
+        calls = 0
+
+        def quote(self, mint, amount_raw):
+            Down.calls += 1
+            raise JupiterError("HTTP 503")
+
+    tokens = [{**TOKEN, "symbol": str(i)} for i in range(30)]
+    collect.add_quotes(Down(), tokens, lambda message: None)
+    assert Down.calls == collect.GIVE_UP_AFTER
+    assert {t["quote"]["status"] for t in tokens} == {"unchecked"}
+
+
+@pytest.mark.parametrize("name", ["SpaceX (Republic Pre-IPO)", "Micron Technology (Backpack Securities)",
+                                  "Tesla xStock", "Tokenized Gold"])
+def test_tokenized_assets_are_excluded(name):
+    assert collect.TOKENIZED.search(name)
+
+
+@pytest.mark.parametrize("name", ["Backpack", "Raydium", "Jito"])
+def test_ordinary_tokens_are_kept(name):
+    assert not collect.TOKENIZED.search(name)
+
+
+def test_listed_reserve_fills_a_gap_in_composition():
+    pools = collect.cash_pools({"data": [pool("p1", "TKN", SOL, reserve_in_usd="50")]}, "TKN")
+    collect.apply_composition(pools, {"data": [pool("p1", "TKN", SOL, quote_token_liquidity_usd="3")]})
+    assert pools[0]["reserve_usd"] == 50.0
+
+
+class MockJupiter(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        amount = parse_qs(urlparse(self.path).query)["amount"][0]
+        status, body = {"1": (200, {"outAmount": "2500000", "routePlan": [{}, {}]}),
+                        "2": (400, {"errorCode": "NO_ROUTES_FOUND"}),
+                        "3": (401, {})}[amount]
+        self.send_response(status)
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+
+def test_jupiter_client_over_http(monkeypatch):
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), MockJupiter)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        client = Jupiter(base_url=f"http://127.0.0.1:{httpd.server_port}", pause=0)
+        assert client.quote("M", 1) == {"out_usd": 2.5, "hops": 2}
+        assert client.quote("M", 2) is None
+        with pytest.raises(JupiterError, match="HTTP 401"):
+            client.quote("M", 3)
+    finally:
+        httpd.shutdown()

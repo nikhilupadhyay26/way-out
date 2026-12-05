@@ -72,6 +72,10 @@ class CoinGecko:
     def token_pools(self, mint: str):
         return self.get(f"/onchain/networks/solana/tokens/{mint}/pools", page=1)
 
+    def tokens(self, mints: list[str]):
+        """Token details, used here for decimals."""
+        return self.get(f"/onchain/networks/solana/tokens/multi/{','.join(mints)}")
+
     def pools_with_composition(self, addresses: list[str]):
         joined = ",".join(addresses)
         return self.get(f"/onchain/networks/solana/pools/multi/{joined}",

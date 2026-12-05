@@ -9,12 +9,18 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .coingecko import CoinGecko, CoinGeckoError
 from .depth import HARD_MONEY, headline, summarize_token, to_float
+from .jupiter import Jupiter, JupiterError, check_sale
+
+# Issuer-backed assets can be redeemed or traded off DEXs, so pool money says little about them.
+TOKENIZED = re.compile(r"pre-?ipo|\(backpack securities\)|\bxstock\b|\btokenized\b", re.I)
+GIVE_UP_AFTER = 8  # consecutive quote errors
 
 
 def is_stable_like(coin: dict) -> bool:
@@ -46,7 +52,7 @@ def pick_candidates(markets: list[dict], coin_list: list[dict], *, min_rank: int
         mint = solana_native_mint(platforms.get(coin.get("id")))
         if not (rank and rank > min_rank and cap and cap >= min_cap and price and mint):
             continue
-        if mint in HARD_MONEY or is_stable_like(coin):
+        if mint in HARD_MONEY or is_stable_like(coin) or TOKENIZED.search(coin.get("name") or ""):
             continue
         picked.append({
             "id": coin["id"], "symbol": (coin.get("symbol") or "").upper(),
@@ -82,6 +88,7 @@ def cash_pools(response: dict, mint: str) -> list[dict]:
             "dex": dex.get("id"), "counter": HARD_MONEY[counter],
             "cash_side": cash_side, "cash_usd": None,
             "volume_24h": to_float((attrs.get("volume_usd") or {}).get("h24")),
+            "listed_reserve_usd": to_float(attrs.get("reserve_in_usd")),
         })
     return [p for p in found if p["address"]]
 
@@ -98,7 +105,8 @@ def apply_composition(pools: list[dict], response: dict) -> None:
         value = to_float(attrs.get(f"{pool['cash_side']}_token_liquidity_usd"))
         if value is not None and value >= 0:
             pool["cash_usd"] = value
-            pool["reserve_usd"] = to_float(attrs.get("reserve_in_usd"))
+            reserve = to_float(attrs.get("reserve_in_usd"))
+            pool["reserve_usd"] = pool.get("listed_reserve_usd") if reserve is None else reserve
 
 
 def measure(client, token: dict) -> dict:
@@ -109,10 +117,44 @@ def measure(client, token: dict) -> dict:
         apply_composition(batch, client.pools_with_composition([p["address"] for p in batch]))
     for pool in pools:
         pool.pop("cash_side")
+        pool.pop("listed_reserve_usd")
     return summarize_token(token, pools)
 
 
-def build_snapshot(client, *, limit=100, pages=3, min_rank=100, min_cap=1_000_000,
+def add_decimals(client, tokens: list[dict], log) -> None:
+    size = client.batch_size
+    for start in range(0, len(tokens), size):
+        batch = tokens[start:start + size]
+        try:
+            response = client.tokens([t["mint"] for t in batch])
+        except CoinGeckoError as error:
+            log(f"decimals unavailable: {error}")
+            continue
+        found = {}
+        for item in (response or {}).get("data") or []:
+            attrs = item.get("attributes") or {}
+            found[attrs.get("address")] = attrs.get("decimals")
+        for token in batch:
+            token["decimals"] = found.get(token["mint"])
+
+
+def add_quotes(quoter, tokens: list[dict], log) -> None:
+    errors = 0
+    for index, token in enumerate(tokens, 1):
+        if errors >= GIVE_UP_AFTER:
+            token["quote"] = {"status": "unchecked"}
+            continue
+        try:
+            token["quote"] = check_sale(quoter, token)
+            errors = 0
+        except JupiterError as error:
+            token["quote"] = {"status": "unchecked"}
+            errors += 1
+            log(f"quote {token['symbol']} FAILED {error}")
+        log(f"quote {index}/{len(tokens)} {token['symbol']} {token['quote']['status']}")
+
+
+def build_snapshot(client, *, quoter=None, limit=100, pages=3, min_rank=100, min_cap=1_000_000,
                    sample=False, log=lambda message: None) -> dict:
     markets = []
     for page in range(1, pages + 1):
@@ -130,6 +172,9 @@ def build_snapshot(client, *, limit=100, pages=3, min_rank=100, min_cap=1_000_00
         except CoinGeckoError as error:
             failed.append({"symbol": token["symbol"], "reason": str(error)})
             log(f"{index}/{len(candidates)} {token['symbol']} FAILED {error}")
+    if quoter is not None:
+        add_decimals(client, tokens, log)
+        add_quotes(quoter, tokens, log)
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sample": sample,
@@ -150,11 +195,12 @@ def main(argv=None) -> int:
     parser.add_argument("--min-cap", type=float, default=1_000_000)
     parser.add_argument("--out", default="web/data/snapshot.json")
     parser.add_argument("--sample", action="store_true")
+    parser.add_argument("--no-quotes", action="store_true", help="skip the Jupiter swap quotes")
     args = parser.parse_args(argv)
 
     if args.sample:
-        from .sample import SampleClient
-        client = SampleClient()
+        from .sample import SampleClient, SampleQuoter
+        client, quoter = SampleClient(), SampleQuoter()
     else:
         key = os.environ.get("COINGECKO_API_KEY", "")
         if not key:
@@ -162,8 +208,10 @@ def main(argv=None) -> int:
             return 2
         client = CoinGecko(key, plan=os.environ.get("COINGECKO_PLAN", "pro"),
                            base_url=os.environ.get("COINGECKO_BASE_URL") or None)
+        quoter = Jupiter(base_url=os.environ.get("JUPITER_BASE_URL") or None,
+                         api_key=os.environ.get("JUPITER_API_KEY") or None)
 
-    snapshot = build_snapshot(client, limit=args.limit, pages=args.pages,
+    snapshot = build_snapshot(client, quoter=None if args.no_quotes else quoter, limit=args.limit, pages=args.pages,
                               min_cap=args.min_cap, sample=args.sample,
                               log=lambda m: print(m, file=sys.stderr))
     measured = snapshot["headline"]["tokens_measured"]

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from statistics import median
 
+from .jupiter import cannot_sell
+
 # Mints we treat as real money on the other side of a pool.
 HARD_MONEY = {
     "So11111111111111111111111111111111111111112": "SOL",
@@ -98,6 +100,7 @@ def headline(tokens: list[dict]) -> dict:
     both = [t for t in ok if t["reported_liquidity_usd"]]
     reported = sum(t["reported_liquidity_usd"] for t in both)
     return {
+        **quote_summary(tokens),
         "tokens_measured": len(ok),
         "total_market_cap_usd": total_cap,
         "total_cash_usd": total_cash,
@@ -107,4 +110,26 @@ def headline(tokens: list[dict]) -> dict:
         "median_cents_per_dollar": median(t["cents_per_dollar"] for t in ok),
         "tokens_cannot_absorb_10k": len(thin),
         "share_cannot_absorb_10k": len(thin) / len(ok),
+    }
+
+
+def quote_summary(tokens: list[dict]) -> dict:
+    """How the $10,000 swap quotes turned out, and where the pool estimate disagreed."""
+    if not any("quote" in t for t in tokens):
+        return {}
+    pairs = [(t, cannot_sell(t.get("quote"))) for t in tokens]
+    checked = [(t, fails) for t, fails in pairs if fails is not None]
+    flagged = [(t, fails) for t, fails in checked
+               if t["status"] == "ok" and t["max_sale_10pct_usd"] < 10_000]
+    passed = [(t, fails) for t, fails in checked
+              if t["status"] == "ok" and t["max_sale_10pct_usd"] >= 10_000]
+    return {
+        "quotes_checked": len(checked),
+        "quotes_cannot_sell_10k": sum(fails for _, fails in checked),
+        "quotes_no_route_at_size": sum(t["quote"]["status"] == "no_route_at_size"
+                                       for t, _ in checked),
+        "pool_flagged_checked": len(flagged),
+        "pool_flagged_but_sellable": sum(not fails for _, fails in flagged),
+        "pool_passed_checked": len(passed),
+        "pool_passed_but_cannot": sum(fails for _, fails in passed),
     }

@@ -1,7 +1,7 @@
 # Way Out
 
 Market cap is a paper number. Way Out shows how much SOL, USDC and USDT actually sits in the
-DEX pools of long-tail Solana tokens, and what selling a bag might really return.
+direct DEX pools of long-tail Solana tokens, and checks it against Jupiter quotes for selling $10,000.
 
 Built for the CoinGecko API x Superteam Long Tail hackathon (Analytics, Data and Media track).
 Written during the build window, starting 5 December 2026, with an AI coding agent (Claude).
