@@ -23,5 +23,7 @@ jobs:
           COINGECKO_PLAN: ${{ vars.COINGECKO_PLAN || 'pro' }}
       - uses: actions/upload-pages-artifact@v3
         with: {path: web}
+      # The deploy step once ran before GitHub listed the new artifact.
+      - run: sleep 30
       - id: deploy
         uses: actions/deploy-pages@v4
