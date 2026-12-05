@@ -28,8 +28,8 @@ Without a key:
     python -m wayout.collect --sample        # invented tokens, clearly labelled
     python -m pytest -q
 
-To publish: add the repository secret `COINGECKO_API_KEY`, set Pages to "GitHub Actions",
-and run the workflow. It then refreshes daily.
+To publish: set Pages to "GitHub Actions" and run the workflow. With the repository secret
+`COINGECKO_API_KEY` it collects fresh data daily; without it, the committed snapshot is published.
 
 ## How CoinGecko API is used
 

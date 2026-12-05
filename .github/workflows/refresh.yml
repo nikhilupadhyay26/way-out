@@ -1,5 +1,6 @@
 name: Refresh snapshot and publish page
 on:
+  push: {branches: [main]}
   schedule: [{cron: "17 3 * * *"}]
   workflow_dispatch:
 permissions: {contents: read, pages: write, id-token: write}
@@ -7,15 +8,18 @@ concurrency: {group: pages, cancel-in-progress: true}
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
     environment: {name: github-pages, url: "${{ steps.deploy.outputs.page_url }}"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install pytest && python -m pytest -q
-      - run: python -m wayout.collect --limit 100
+      - name: Collect fresh data (without a key, the committed snapshot is published)
+        if: env.COINGECKO_API_KEY != ''
+        run: python -m wayout.collect --limit 100
         env:
-          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           COINGECKO_PLAN: ${{ vars.COINGECKO_PLAN || 'pro' }}
       - uses: actions/upload-pages-artifact@v3
         with: {path: web}
