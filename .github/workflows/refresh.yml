@@ -1,6 +1,6 @@
 name: Refresh snapshot and publish page
 on:
-  push: {branches: [main]}
+  push: {branches: [main], paths-ignore: ["**.md", "docs/**"]}
   schedule: [{cron: "17 3 * * *"}]
   workflow_dispatch:
 permissions: {contents: read, pages: write, id-token: write}
